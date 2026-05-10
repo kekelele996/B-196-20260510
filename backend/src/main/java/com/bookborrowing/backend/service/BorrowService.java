@@ -5,6 +5,7 @@ import com.bookborrowing.backend.repository.BookRepository;
 import com.bookborrowing.backend.repository.BorrowRepository;
 import com.bookborrowing.backend.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,13 +30,16 @@ public class BorrowService {
             throw new RuntimeException("库存不足");
         }
 
-        // Check if user already borrowed this book and not returned
         if (borrowRepository.findByUserIdAndBookIdAndStatus(userId, bookId, BorrowStatus.BORROWED).isPresent()) {
             throw new RuntimeException("您已借阅该书且未归还");
         }
 
-        book.setStock(book.getStock() - 1);
-        bookRepository.save(book);
+        int updatedRows = bookRepository.decreaseStock(bookId);
+        if (updatedRows == 0) {
+            throw new RuntimeException("库存不足");
+        }
+
+        book = bookRepository.findById(bookId).orElseThrow(() -> new RuntimeException("图书不存在"));
 
         BorrowRecord record = new BorrowRecord();
         record.setUser(user);
@@ -61,9 +65,7 @@ public class BorrowService {
         record.setReturnDate(LocalDateTime.now());
         record.setStatus(BorrowStatus.RETURNED);
         
-        Book book = record.getBook();
-        book.setStock(book.getStock() + 1);
-        bookRepository.save(book);
+        bookRepository.increaseStock(record.getBook().getId());
         
         return borrowRepository.save(record);
     }
