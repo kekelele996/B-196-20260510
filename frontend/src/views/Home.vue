@@ -26,8 +26,14 @@
               <span>库存: {{ book.stock }}</span>
             </div>
             <div class="bottom">
-              <el-button type="primary" size="small" :disabled="book.stock <= 0" @click="handleBorrow(book)">
-                {{ book.stock > 0 ? '借阅' : '暂无库存' }}
+              <el-button 
+                type="primary" 
+                size="small" 
+                :disabled="book.stock <= 0 || borrowingId === book.id"
+                :loading="borrowingId === book.id"
+                @click="handleBorrow(book)"
+              >
+                {{ borrowingId === book.id ? '借阅中...' : (book.stock > 0 ? '借阅' : '暂无库存') }}
               </el-button>
             </div>
           </div>
@@ -45,6 +51,7 @@ import { Search, Reading } from '@element-plus/icons-vue'
 
 const books = ref([])
 const searchQuery = ref('')
+const borrowingId = ref(null)
 
 const filteredBooks = computed(() => {
     if (!searchQuery.value) return books.value
@@ -65,6 +72,8 @@ const fetchBooks = async () => {
 }
 
 const handleBorrow = (book) => {
+    if (borrowingId.value) return
+    
     ElMessageBox.confirm(
         `确定要借阅《${book.title}》吗？`,
         '提示',
@@ -75,12 +84,15 @@ const handleBorrow = (book) => {
         }
     )
     .then(async () => {
+        borrowingId.value = book.id
         try {
             await borrowApi.borrowBook(book.id)
             ElMessage.success('借阅成功')
-            fetchBooks() // Refresh stock
         } catch (e) {
             // error
+        } finally {
+            await fetchBooks() // Refresh stock regardless of success or failure
+            borrowingId.value = null
         }
     })
     .catch(() => {})

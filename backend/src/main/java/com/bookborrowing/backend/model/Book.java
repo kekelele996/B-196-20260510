@@ -31,6 +31,9 @@ public class Book {
 
     private Integer stock;
 
+    @Version
+    private Long version;
+
     @CreationTimestamp
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "Asia/Shanghai")
     private LocalDateTime createdAt;
