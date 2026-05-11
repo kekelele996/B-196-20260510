@@ -23,6 +23,8 @@
             type="primary" 
             size="small" 
             v-if="scope.row.status === 'BORROWED'"
+            :loading="returningIds.has(scope.row.id)"
+            :disabled="returningIds.has(scope.row.id)"
             @click="handleReturn(scope.row)"
           >归还</el-button>
         </template>
@@ -37,6 +39,7 @@ import { borrowApi } from '../api'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 const borrowList = ref([])
+const returningIds = ref(new Set())
 
 const fetchBorrows = async () => {
     try {
@@ -47,6 +50,10 @@ const fetchBorrows = async () => {
 }
 
 const handleReturn = (record) => {
+    if (returningIds.value.has(record.id)) {
+        return
+    }
+    
     ElMessageBox.confirm(
         `确定要归还《${record.book.title}》吗？`,
         '提示',
@@ -57,12 +64,15 @@ const handleReturn = (record) => {
         }
     )
     .then(async () => {
+        returningIds.value.add(record.id)
         try {
             await borrowApi.returnBook(record.id)
             ElMessage.success('归还成功')
             fetchBorrows()
         } catch (e) {
-            // error
+            fetchBorrows()
+        } finally {
+            returningIds.value.delete(record.id)
         }
     })
     .catch(() => {})

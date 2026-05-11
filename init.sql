@@ -32,6 +32,7 @@ CREATE TABLE books (
     description TEXT,
     cover VARCHAR(512),
     stock INT DEFAULT 0,
+    version INT DEFAULT 0,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
