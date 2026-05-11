@@ -6,6 +6,7 @@ import com.bookborrowing.backend.repository.BorrowRepository;
 import com.bookborrowing.backend.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
@@ -20,7 +21,7 @@ public class BorrowService {
     @Autowired
     private UserRepository userRepository;
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public BorrowRecord borrowBook(Long userId, Long bookId) {
         User user = userRepository.findById(userId).orElseThrow(() -> new RuntimeException("用户不存在"));
         Book book = bookRepository.findById(bookId).orElseThrow(() -> new RuntimeException("图书不存在"));
@@ -29,13 +30,14 @@ public class BorrowService {
             throw new RuntimeException("库存不足");
         }
 
-        // Check if user already borrowed this book and not returned
         if (borrowRepository.findByUserIdAndBookIdAndStatus(userId, bookId, BorrowStatus.BORROWED).isPresent()) {
             throw new RuntimeException("您已借阅该书且未归还");
         }
 
-        book.setStock(book.getStock() - 1);
-        bookRepository.save(book);
+        int updatedRows = bookRepository.decreaseStock(bookId);
+        if (updatedRows == 0) {
+            throw new RuntimeException("库存不足");
+        }
 
         BorrowRecord record = new BorrowRecord();
         record.setUser(user);
@@ -46,7 +48,7 @@ public class BorrowService {
         return borrowRepository.save(record);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public BorrowRecord returnBook(Long userId, Long borrowId) {
         BorrowRecord record = borrowRepository.findById(borrowId).orElseThrow(() -> new RuntimeException("借阅记录不存在"));
         
@@ -61,9 +63,7 @@ public class BorrowService {
         record.setReturnDate(LocalDateTime.now());
         record.setStatus(BorrowStatus.RETURNED);
         
-        Book book = record.getBook();
-        book.setStock(book.getStock() + 1);
-        bookRepository.save(book);
+        bookRepository.increaseStock(record.getBook().getId());
         
         return borrowRepository.save(record);
     }
